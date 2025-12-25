@@ -3,19 +3,19 @@
 # Install all dependencies with: pip install -r requirements.txt
 
 # Web Framework
-Flask==3.0.0
+Flask>=3.0.0
 
 # Excel File Processing
-pandas==2.1.4
-openpyxl==3.1.2      # For reading/writing .xlsx files
-xlrd==2.0.1          # For reading older .xls files
+pandas>=2.0.0
+openpyxl>=3.1.0
+xlrd>=2.0.1
 
 # QR Code Generation
-qrcode[pil]==7.4.2   # QR code generator with PIL support
-Pillow==10.1.0       # Image processing library
+qrcode[pil]>=7.4.2
+Pillow>=10.0.0
 
 # Werkzeug (security utilities, comes with Flask)
-Werkzeug==3.0.1
+Werkzeug>=3.0.0
 
 # Production Server
-gunicorn==21.2.0
+gunicorn>=21.0.0
