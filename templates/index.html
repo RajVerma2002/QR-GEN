@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admit Card Verification System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success-color: #10b981;
+            --success-light: #d1fae5;
+            --error-color: #ef4444;
+            --error-light: #fee2e2;
+            --warning-color: #f59e0b;
+            --warning-light: #fef3c7;
+            --text-dark: #1f2937;
+            --text-light: #6b7280;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --border-color: #e5e7eb;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Roboto', sans-serif; background-color: var(--bg-color); color: var(--text-dark); min-height: 100vh; padding: 20px; }
+        .header { text-align: center; margin-bottom: 30px; padding: 20px; background: var(--card-bg); border-radius: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
+        .header h1 { color: var(--primary-color); font-size: 28px; margin-bottom: 10px; }
+        .header p { color: var(--text-light); font-size: 14px; }
+        .admin-link { position: absolute; top: 20px; right: 20px; padding: 10px 20px; background: var(--primary-color); color: white; text-decoration: none; border-radius: 8px; font-size: 14px; transition: background 0.3s; }
+        .admin-link:hover { background: var(--primary-dark); }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .main-content { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        @media (max-width: 900px) { .main-content { grid-template-columns: 1fr; } }
+        .scanner-section, .result-section { background: var(--card-bg); border-radius: 12px; padding: 25px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
+        .section-title { font-size: 20px; color: var(--text-dark); margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid var(--primary-color); }
+        #qr-reader { width: 100%; border-radius: 8px; overflow: hidden; }
+        .manual-input { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+        .manual-input h3 { font-size: 16px; color: var(--text-light); margin-bottom: 15px; }
+        .input-group { display: flex; gap: 10px; }
+        .input-group input { flex: 1; padding: 12px 15px; border: 2px solid var(--border-color); border-radius: 8px; font-size: 16px; transition: border-color 0.3s; }
+        .input-group input:focus { outline: none; border-color: var(--primary-color); }
+        .input-group button { padding: 12px 25px; background: var(--primary-color); color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; transition: background 0.3s; }
+        .input-group button:hover { background: var(--primary-dark); }
+        .scanner-status { margin-top: 15px; padding: 10px 15px; background: #f0f9ff; border-radius: 8px; font-size: 14px; color: var(--primary-color); }
+        .status-message { padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; font-weight: 500; display: none; }
+        .status-message.success { background: var(--success-light); color: #065f46; border: 1px solid var(--success-color); display: block; }
+        .status-message.error { background: var(--error-light); color: #991b1b; border: 1px solid var(--error-color); display: block; }
+        .status-message.warning { background: var(--warning-light); color: #92400e; border: 1px solid var(--warning-color); display: block; }
+        .candidate-card { display: none; }
+        .candidate-card.visible { display: block; }
+        .candidate-header { display: flex; gap: 20px; margin-bottom: 25px; }
+        .profile-picture { width: 120px; height: 150px; border-radius: 8px; object-fit: cover; border: 3px solid var(--primary-color); }
+        .candidate-name { flex: 1; }
+        .candidate-name h2 { font-size: 24px; color: var(--text-dark); margin-bottom: 5px; }
+        .candidate-name .post { font-size: 16px; color: var(--primary-color); font-weight: 500; }
+        .candidate-details { display: grid; gap: 15px; }
+        .detail-row { display: flex; padding: 15px; background: var(--bg-color); border-radius: 8px; }
+        .detail-label { width: 140px; font-weight: 500; color: var(--text-light); }
+        .detail-value { flex: 1; color: var(--text-dark); font-weight: 500; }
+        .signature-section { margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+        .signature-section h3 { font-size: 16px; color: var(--text-light); margin-bottom: 15px; }
+        .signature-image { max-width: 250px; height: auto; border: 2px solid var(--border-color); border-radius: 8px; padding: 10px; background: white; }
+        .placeholder-state { text-align: center; padding: 60px 20px; color: var(--text-light); }
+        .placeholder-state svg { width: 80px; height: 80px; margin-bottom: 20px; opacity: 0.5; }
+        .placeholder-state h3 { font-size: 18px; margin-bottom: 10px; }
+        .loading { display: none; text-align: center; padding: 40px; }
+        .loading.visible { display: block; }
+        .spinner { width: 50px; height: 50px; border: 4px solid var(--border-color); border-top: 4px solid var(--primary-color); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .footer { text-align: center; margin-top: 30px; padding: 20px; color: var(--text-light); font-size: 14px; }
+        .verification-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--success-light); color: #065f46; border-radius: 20px; font-size: 14px; font-weight: 500; margin-top: 10px; }
+        .verification-badge.warning { background: var(--warning-light); color: #92400e; }
+        .verification-badge svg { width: 18px; height: 18px; }
+        .attendance-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+        .btn-attendance { width: 100%; padding: 15px 25px; background: var(--success-color); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .btn-attendance:hover { background: #059669; }
+        .btn-attendance:disabled { background: #9ca3af; cursor: not-allowed; }
+        .btn-attendance.already-attended { background: var(--warning-color); }
+        .attendance-status { margin-top: 10px; padding: 10px 15px; border-radius: 8px; font-size: 14px; text-align: center; }
+        .attendance-status.success { background: var(--success-light); color: #065f46; }
+        .attendance-status.warning { background: var(--warning-light); color: #92400e; }
+    </style>
+</head>
+<body>
+    <a href="/admin" class="admin-link">Admin Panel</a>
+    <div class="container">
+        <div class="header">
+            <h1>🎫 Admit Card Verification System</h1>
+            <p>Scan QR code or enter Application Number to verify candidate identity</p>
+        </div>
+        <div class="main-content">
+            <div class="scanner-section">
+                <h2 class="section-title">📷 QR Code Scanner</h2>
+                <div id="qr-reader"></div>
+                <div class="scanner-status" id="scanner-status">Initializing camera...</div>
+                <div class="manual-input">
+                    <h3>Or enter Application Number manually:</h3>
+                    <div class="input-group">
+                        <input type="text" id="manual-input" placeholder="Enter Application No">
+                        <button onclick="verifyManualInput()">Verify</button>
+                    </div>
+                </div>
+            </div>
+            <div class="result-section">
+                <h2 class="section-title">📋 Verification Result</h2>
+                <div class="status-message" id="status-message"></div>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p>Verifying candidate...</p>
+                </div>
+                <div class="candidate-card" id="candidate-card">
+                    <div class="candidate-header">
+                        <img src="" alt="Profile Picture" class="profile-picture" id="profile-pic">
+                        <div class="candidate-name">
+                            <h2 id="candidate-name"></h2>
+                            <p class="post" id="candidate-post"></p>
+                            <div class="verification-badge" id="verification-badge">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm13.36-1.814a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clip-rule="evenodd" />
+                                </svg>
+                                <span id="badge-text">Verified</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="candidate-details">
+                        <div class="detail-row">
+                            <span class="detail-label">Application No:</span>
+                            <span class="detail-value" id="candidate-app-no"></span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="detail-label">Date of Birth:</span>
+                            <span class="detail-value" id="candidate-dob"></span>
+                        </div>
+                    </div>
+                    <div class="signature-section">
+                        <h3>Candidate Signature</h3>
+                        <img src="" alt="Signature" class="signature-image" id="signature-img">
+                    </div>
+                    <div class="attendance-section" id="attendance-section">
+                        <button class="btn-attendance" id="btn-attendance" onclick="markAttendance()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zm-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z"/>
+                            </svg>
+                            <span id="btn-attendance-text">Mark Attendance</span>
+                        </button>
+                        <div class="attendance-status" id="attendance-status" style="display: none;"></div>
+                    </div>
+                </div>
+                <div class="placeholder-state" id="placeholder">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+                    </svg>
+                    <h3>Ready to Scan</h3>
+                    <p>Position the QR code in front of the camera or enter Application Number manually</p>
+                </div>
+            </div>
+        </div>
+        <div class="footer">
+            <p>Admit Card Verification System © 2024 | Designed for Examination Centers</p>
+        </div>
+    </div>
+    <script>
+        let html5QrcodeScanner = null;
+        let lastScannedCode = '';
+        let scanCooldown = false;
+        let currentCandidate = null;
+        let alreadyAttendedToday = false;
+
+        function initScanner() {
+            const config = { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 };
+            html5QrcodeScanner = new Html5Qrcode("qr-reader");
+            html5QrcodeScanner.start({ facingMode: "environment" }, config, onScanSuccess, onScanError)
+                .then(() => updateScannerStatus("Camera active - Ready to scan", "success"))
+                .catch((err) => updateScannerStatus("Camera access denied. Use manual input.", "error"));
+        }
+
+        function onScanSuccess(decodedText) {
+            if (scanCooldown || decodedText === lastScannedCode) return;
+            scanCooldown = true;
+            lastScannedCode = decodedText;
+            playBeep();
+            updateScannerStatus(`Scanned: ${decodedText}`, "success");
+            verifyCandidate(decodedText);
+            setTimeout(() => { scanCooldown = false; }, 2000);
+        }
+
+        function onScanError(err) {}
+
+        function verifyManualInput() {
+            const input = document.getElementById('manual-input');
+            const applicationNo = input.value.trim();
+            if (!applicationNo) { showStatus("Please enter an Application Number", "error"); return; }
+            verifyCandidate(applicationNo);
+            input.value = '';
+        }
+
+        async function verifyCandidate(applicationNo) {
+            showLoading(true);
+            hideAllResults();
+            currentCandidate = null;
+            alreadyAttendedToday = false;
+            try {
+                const response = await fetch(`/api/verify/${encodeURIComponent(applicationNo)}`);
+                const data = await response.json();
+                showLoading(false);
+                if (data.success) {
+                    currentCandidate = data.data;
+                    alreadyAttendedToday = data.already_attended || false;
+                    displayCandidate(data.data, data.already_attended);
+                    showStatus(data.already_attended ? data.message : "✓ Candidate verified successfully!", data.already_attended ? "warning" : "success");
+                } else {
+                    showStatus(`✗ ${data.message}`, "error");
+                    showPlaceholder();
+                }
+            } catch (error) {
+                showLoading(false);
+                showStatus("✗ Error connecting to server.", "error");
+                showPlaceholder();
+            }
+        }
+
+        async function markAttendance() {
+            if (!currentCandidate || alreadyAttendedToday) return;
+            const btn = document.getElementById('btn-attendance');
+            const btnText = document.getElementById('btn-attendance-text');
+            btn.disabled = true;
+            btnText.textContent = 'Marking...';
+            try {
+                const response = await fetch('/api/mark-attendance', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ application_no: currentCandidate.application_no, name: currentCandidate.name, post: currentCandidate.post })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    alreadyAttendedToday = true;
+                    btn.classList.add('already-attended');
+                    btnText.textContent = '✓ Attendance Marked';
+                    const statusEl = document.getElementById('attendance-status');
+                    statusEl.className = 'attendance-status success';
+                    statusEl.textContent = `Attendance marked at ${formatTime(data.check_in_time)}`;
+                    statusEl.style.display = 'block';
+                    updateBadge(true);
+                    playBeep();
+                } else {
+                    const statusEl = document.getElementById('attendance-status');
+                    statusEl.className = 'attendance-status warning';
+                    statusEl.textContent = data.message;
+                    statusEl.style.display = 'block';
+                    btn.classList.add('already-attended');
+                    btnText.textContent = 'Already Attended';
+                }
+            } catch (error) {
+                btn.disabled = false;
+                btnText.textContent = 'Mark Attendance';
+            }
+        }
+
+        function displayCandidate(candidate, alreadyAttended = false) {
+            document.getElementById('candidate-name').textContent = candidate.name;
+            document.getElementById('candidate-post').textContent = candidate.post;
+            document.getElementById('candidate-app-no').textContent = candidate.application_no;
+            document.getElementById('candidate-dob').textContent = formatDate(candidate.dob);
+            const profilePic = document.getElementById('profile-pic');
+            profilePic.src = candidate.profile_pic_url || 'https://via.placeholder.com/150x180?text=No+Photo';
+            profilePic.onerror = function() { this.src = 'https://via.placeholder.com/150x180?text=No+Photo'; };
+            const signatureImg = document.getElementById('signature-img');
+            signatureImg.src = candidate.signature_url || 'https://via.placeholder.com/250x80?text=No+Signature';
+            signatureImg.onerror = function() { this.src = 'https://via.placeholder.com/250x80?text=No+Signature'; };
+            const btn = document.getElementById('btn-attendance');
+            const btnText = document.getElementById('btn-attendance-text');
+            const statusEl = document.getElementById('attendance-status');
+            if (alreadyAttended) {
+                btn.classList.add('already-attended');
+                btn.disabled = true;
+                btnText.textContent = '⚠️ Already Attended Today';
+                statusEl.className = 'attendance-status warning';
+                statusEl.textContent = `Checked in at ${formatTime(candidate.attendance_time)}`;
+                statusEl.style.display = 'block';
+                updateBadge(true);
+            } else {
+                btn.classList.remove('already-attended');
+                btn.disabled = false;
+                btnText.textContent = 'Mark Attendance';
+                statusEl.style.display = 'none';
+                updateBadge(false);
+            }
+            document.getElementById('candidate-card').classList.add('visible');
+            document.getElementById('placeholder').style.display = 'none';
+        }
+
+        function updateBadge(attended) {
+            const badge = document.getElementById('verification-badge');
+            const badgeText = document.getElementById('badge-text');
+            badge.classList.toggle('warning', attended);
+            badgeText.textContent = attended ? 'Already Attended' : 'Verified';
+        }
+
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('status-message');
+            statusEl.textContent = message;
+            statusEl.className = `status-message ${type}`;
+        }
+
+        function showLoading(show) { document.getElementById('loading').classList.toggle('visible', show); }
+        function hideAllResults() {
+            document.getElementById('candidate-card').classList.remove('visible');
+            document.getElementById('status-message').className = 'status-message';
+            document.getElementById('placeholder').style.display = 'none';
+        }
+        function showPlaceholder() {
+            document.getElementById('placeholder').style.display = 'block';
+            document.getElementById('candidate-card').classList.remove('visible');
+        }
+        function updateScannerStatus(message, type) {
+            const statusEl = document.getElementById('scanner-status');
+            statusEl.textContent = message;
+            statusEl.style.backgroundColor = type === 'success' ? '#d1fae5' : type === 'error' ? '#fee2e2' : '#f0f9ff';
+            statusEl.style.color = type === 'success' ? '#065f46' : type === 'error' ? '#991b1b' : '#1e40af';
+        }
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            try { return new Date(dateString).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
+            catch (e) { return dateString; }
+        }
+        function formatTime(timeString) {
+            if (!timeString) return 'N/A';
+            try { return new Date(timeString).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+            catch (e) { return timeString; }
+        }
+        function playBeep() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.frequency.value = 800;
+                gainNode.gain.value = 0.3;
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.1);
+            } catch (e) {}
+        }
+        document.getElementById('manual-input').addEventListener('keypress', function(e) { if (e.key === 'Enter') verifyManualInput(); });
+        window.onload = initScanner;
+    </script>
+</body>
+</html>
